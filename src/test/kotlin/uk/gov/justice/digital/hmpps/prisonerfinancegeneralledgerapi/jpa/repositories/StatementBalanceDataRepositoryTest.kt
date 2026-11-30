@@ -5,22 +5,16 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
-import org.springframework.context.annotation.Import
 import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.entities.AccountEntity
 import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.entities.SubAccountEntity
 import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.entities.enums.AccountType
-import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.helpers.RepoTestHelpers
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
-@DataJpaTest
-@Import(RepoTestHelpers::class)
 class StatementBalanceDataRepositoryTest @Autowired constructor(
   val statementBalanceDataRepository: StatementBalanceDataRepository,
-  val repoTestHelpers: RepoTestHelpers,
-) {
+) : RepoTestBase() {
 
   lateinit var testAccountOne: AccountEntity
   lateinit var testAccountOneSubAccountOne: SubAccountEntity

@@ -18,7 +18,7 @@ spring:
         socketTimeout: 30000
   flyway:
     enabled: true
-    locations: classpath:/db/migrations/common
+    locations: classpath:/db/migrations/common,classpath:db/migrations/rds
 
 #  This jackson configuration is only applied for java.util.Date.
 #  It is ignored for LocalDateTime, and therefore unnecessary for most projects
