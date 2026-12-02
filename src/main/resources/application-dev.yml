@@ -6,3 +6,7 @@ springdoc:
     enabled: true
   swagger-ui:
     enabled: true
+
+spring:
+  flyway:
+    locations: classpath:db/migrations/common

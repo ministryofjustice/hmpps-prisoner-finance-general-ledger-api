@@ -6,21 +6,14 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
-import org.springframework.context.annotation.Import
 import org.springframework.data.domain.PageRequest
 import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.entities.AccountEntity
-import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.helpers.RepoTestHelpers
 import java.time.Instant
 import java.util.UUID
 
-@DataJpaTest
-@Import(RepoTestHelpers::class)
 class TransactionDataRepositoryTest @Autowired constructor(
   @Autowired val transactionDataRepository: TransactionDataRepository,
-  private val repoTestHelpers: RepoTestHelpers,
-  dataRepository: TransactionDataRepository,
-) {
+) : RepoTestBase() {
 
   @Autowired
   lateinit var entityManager: EntityManager

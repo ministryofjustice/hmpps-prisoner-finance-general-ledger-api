@@ -10,6 +10,9 @@ spring:
     username: postgres
     password: postgres
 
+  flyway:
+    locations: classpath:db/migrations/common
+
 springdoc:
   api-docs:
     enabled: true
