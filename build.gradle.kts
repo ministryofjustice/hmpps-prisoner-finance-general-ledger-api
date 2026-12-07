@@ -3,7 +3,7 @@ plugins {
   kotlin("plugin.spring") version "2.4.21"
   id("org.jetbrains.kotlin.plugin.noarg") version "2.4.21"
   id("jacoco")
-  kotlin("plugin.jpa") version "2.4.21"
+  kotlin("plugin.jpa") version "2.5.0"
 }
 
 configure<JacocoPluginExtension> {
