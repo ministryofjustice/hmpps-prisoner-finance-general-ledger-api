@@ -59,15 +59,6 @@ interface PostingsDataRepository :
 
   fun countAllBySubAccountEntityParentAccountEntityId(parentAccountId: UUID): Int
 
-  @EntityGraph(
-    attributePaths = [
-      "postingBalanceEntity",
-      "transactionEntity",
-      "subAccountEntity.parentAccountEntity",
-    ],
-  )
-  override fun findAll(spec: Specification<PostingEntity>, pageable: Pageable): Page<PostingEntity>
-
   @EntityGraph(attributePaths = [])
   @Query(
     """
