@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.repositories
 
 import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.data.jpa.repository.EntityGraph
@@ -36,8 +37,27 @@ interface PostingsDataRepository :
       PostingsSpecification.byPostingType(credit, debit),
       PostingsSpecification.byDescription(description),
     )
-    return findAll(spec, page)
+    // We query for the slice and count separately to reduce query time by making the count a much simpler query.
+    val slice = findBy<PostingEntity, MutableList<PostingEntity>>(spec) { query ->
+      query
+        .sortBy(page.sort)
+        .limit(page.pageSize)
+        .scroll(page.toScrollPosition())
+        .toList()
+    }
+
+    var count: Int
+    if (subAccounts.size == 1) {
+      count = countAllBySubAccountEntityId(subAccounts.first())
+    } else {
+      count = countAllBySubAccountEntityParentAccountEntityId(accountId)
+    }
+
+    return PageImpl(slice, page, count.toLong())
   }
+  fun countAllBySubAccountEntityId(subAccountId: UUID): Int
+
+  fun countAllBySubAccountEntityParentAccountEntityId(parentAccountId: UUID): Int
 
   @EntityGraph(
     attributePaths = [
