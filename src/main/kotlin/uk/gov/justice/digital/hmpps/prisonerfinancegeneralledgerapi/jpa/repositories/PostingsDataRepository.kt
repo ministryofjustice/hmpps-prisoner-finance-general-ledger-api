@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.entities.PostingEntity
+import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.entities.enums.AccountType
 import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.entities.enums.PostingType
 import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.specifications.PostingsSpecification
 import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.models.responses.StatementEntryOppositePostingResponse
@@ -21,7 +22,84 @@ import java.util.UUID
 interface PostingsDataRepository :
   JpaRepository<PostingEntity, UUID>,
   JpaSpecificationExecutor<PostingEntity> {
+
+  fun getPostingsBySubAccountsPrisoner(
+    accountId: UUID,
+    page: Pageable,
+    subAccounts: List<UUID>,
+    startDate: Instant? = null,
+    endDate: Instant? = null,
+    credit: Boolean = false,
+    debit: Boolean = false,
+    description: String? = null,
+  ): Page<PostingEntity> {
+    val spec = Specification.allOf(
+      PostingsSpecification.bySubAccountIds(subAccounts),
+      PostingsSpecification.createdBetween(startDate, endDate),
+      PostingsSpecification.byPostingType(credit, debit),
+      PostingsSpecification.byDescription(description),
+    )
+    @EntityGraph(
+      attributePaths = [
+        "postingBalanceEntity",
+        "transactionEntity",
+        "subAccountEntity.parentAccountEntity",
+      ],
+    )
+    return findAll(spec, page)
+  }
+  override fun findAll(spec: Specification<PostingEntity>, pageable: Pageable): Page<PostingEntity>
+
+  @Query(
+    """
+  SELECT CASE WHEN COUNT(a.id) > 0 THEN true ELSE false END
+  FROM AccountEntity a
+  WHERE a.id = :accountId AND a.type = :accountType
+  """,
+  )
+  fun existsAccountByIdAndType(
+    @Param("accountId") accountId: UUID,
+    @Param("accountType") accountType: AccountType = AccountType.PRISON,
+  ): Boolean
+
   fun getPostingsBySubAccounts(
+    accountId: UUID,
+    page: Pageable,
+    subAccounts: List<UUID>,
+    startDate: Instant? = null,
+    endDate: Instant? = null,
+    credit: Boolean = false,
+    debit: Boolean = false,
+    description: String? = null,
+  ): Page<PostingEntity> = if (existsAccountByIdAndType(accountId, AccountType.PRISON)) {
+    getPostingsBySubAccountsForPrison(
+      accountId = accountId,
+      page = page,
+      subAccounts = subAccounts,
+      startDate = startDate,
+      endDate = endDate,
+      credit = credit,
+      debit = debit,
+      description = description,
+    )
+  } else {
+    getPostingsBySubAccountsPrisoner(
+      accountId = accountId,
+      page = page,
+      subAccounts = subAccounts,
+      startDate = startDate,
+      endDate = endDate,
+      credit = credit,
+      debit = debit,
+      description = description,
+    )
+  }
+
+  // TODO we probably want another repo function here which parameters exactly like the getPostingsBySubAccounts
+  // that function will then get the account from the repo and if its a prison account call getPostingsBySubAccountsForPrison other wise call getPostingsBySubAccounts
+  // the tests then should only test the this top level function, a maybe add another test to make sure the the correct repo function is being called.
+
+  fun getPostingsBySubAccountsForPrison(
     accountId: UUID,
     page: Pageable,
     subAccounts: List<UUID>,
