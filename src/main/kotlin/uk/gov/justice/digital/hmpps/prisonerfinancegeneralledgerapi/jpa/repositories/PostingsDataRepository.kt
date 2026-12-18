@@ -97,7 +97,15 @@ interface PostingsDataRepository :
 
   // TODO we probably want another repo function here which parameters exactly like the getPostingsBySubAccounts
   // that function will then get the account from the repo and if its a prison account call getPostingsBySubAccountsForPrison other wise call getPostingsBySubAccounts
-  // the tests then should only test the this top level function, a maybe add another test to make sure the the correct repo function is being called.
+  // the tests then should only test this top level function.
+  //
+  // Add another test to make sure the the correct repo function is being called prison or prisoner.
+  //
+  // Also make sure the return data is the same, make the same transactions and then mock existsAccountByIdAndType() to return either prison or prisoner, transactions should mostly be the same.
+  //
+  // getPostingsBySubAccountsForPrison will be more optimized as we dont care about posting balances
+
+
 
   fun getPostingsBySubAccountsForPrison(
     accountId: UUID,
