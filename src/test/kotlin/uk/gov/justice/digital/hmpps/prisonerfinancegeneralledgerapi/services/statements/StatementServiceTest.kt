@@ -106,6 +106,91 @@ class StatementServiceTest {
     }
 
     @Test
+    fun `should return list of postings for a single prison account with one transaction`() {
+      val prisonAccount = serviceTestHelpers.createAccount("LEI", AccountType.PRISON)
+      val prisonCanteenSubAccount = serviceTestHelpers.createSubAccount("2501:CANT", prisonAccount)
+
+      val prisonerAccount = serviceTestHelpers.createAccount("ABC123XX", AccountType.PRISON)
+      val prisonerSpendsSubAccount = serviceTestHelpers.createSubAccount("SPENDS", prisonerAccount)
+
+      val prisonAccountId = prisonAccount.id
+
+      whenever { accountService.readAccount(prisonAccountId) }.thenReturn(
+        prisonAccount,
+      )
+
+      val transactionEntity =
+        serviceTestHelpers.createOneToOneTransaction(1L, Instant.now(), prisonerSpendsSubAccount, prisonCanteenSubAccount)
+
+      val posting1 = transactionEntity.postings[0]
+      val posting2 = transactionEntity.postings[1]
+      val postings = listOf(posting1, posting2)
+
+      val page = PageImpl(postings)
+
+      whenever {
+        postingsDataRepository.getPostingsBySubAccounts(
+          prisonAccountId,
+          pageReq,
+          subAccounts = listOf(prisonCanteenSubAccount.id),
+        )
+      }
+        .thenReturn(page)
+
+      whenever { postingsDataRepository.findOppositePostings(eq(listOf(posting1.id, posting2.id))) }
+        .thenReturn(
+          listOf(
+            StatementEntryOppositePostingResponse(
+              sourcePostingId = posting1.id,
+              id = posting2.id,
+              createdBy = posting2.createdBy,
+              createdAt = posting2.createdAt,
+              type = posting2.type,
+              amount = posting2.amount,
+              parentAccountReference = prisonAccount.reference,
+              parentAccountType = prisonAccount.type,
+            ),
+            StatementEntryOppositePostingResponse(
+              sourcePostingId = posting2.id,
+              id = posting1.id,
+              createdBy = posting1.createdBy,
+              createdAt = posting1.createdAt,
+              type = posting1.type,
+              amount = posting1.amount,
+              parentAccountReference = prisonAccount.reference,
+              parentAccountType = prisonAccount.type,
+            ),
+          ),
+        )
+
+      val statementEntries = statementService.listStatementEntries(prisonAccountId)?.content!!
+
+      assertThat(statementEntries).hasSize(2)
+
+      verify(postingsDataRepository, times(1)).getPostingsBySubAccountsForPrison(
+        accountId = any(),
+        page = any(),
+        subAccounts = any(),
+        startDate = any(),
+        endDate = any(),
+        credit = any(),
+        debit = any(),
+        description = any(),
+      )
+
+//      assertThat(statementEntries[0].transactionId).isEqualTo(transactionEntity.id)
+//      assertThat(statementEntries[0].description).isEqualTo(transactionEntity.description)
+//      assertThat(statementEntries[0].postingCreatedAt).isEqualTo(posting1.createdAt)
+//      assertThat(statementEntries[0].subAccount.id).isEqualTo(subAccountCashEntity.id)
+//      assertThat(statementEntries[0].oppositePostings[0].id).isEqualTo(posting2.id)
+//      assertThat(statementEntries[1].transactionId).isEqualTo(transactionEntity.id)
+//      assertThat(statementEntries[1].description).isEqualTo(transactionEntity.description)
+//      assertThat(statementEntries[1].postingCreatedAt).isEqualTo(posting2.createdAt)
+//      assertThat(statementEntries[1].subAccount.id).isEqualTo(subAccountSpendsEntity.id)
+//      assertThat(statementEntries[1].oppositePostings[0].id).isEqualTo(posting1.id)
+    }
+
+    @Test
     fun `should return list of postings for a single account with one transaction between sub-accounts`() {
       val accountEntity = serviceTestHelpers.createAccount("ABC123XX", AccountType.PRISONER)
       val subAccountCashEntity = serviceTestHelpers.createSubAccount("CASH", accountEntity)

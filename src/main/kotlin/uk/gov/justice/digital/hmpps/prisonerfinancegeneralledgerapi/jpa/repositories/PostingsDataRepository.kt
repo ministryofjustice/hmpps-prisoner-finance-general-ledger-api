@@ -1,6 +1,7 @@
 package uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.repositories
 
 import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.domain.Specification
 import org.springframework.data.jpa.repository.EntityGraph
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
 import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.entities.PostingEntity
+import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.entities.enums.AccountType
 import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.entities.enums.PostingType
 import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.jpa.specifications.PostingsSpecification
 import uk.gov.justice.digital.hmpps.prisonerfinancegeneralledgerapi.models.responses.StatementEntryOppositePostingResponse
@@ -20,7 +22,8 @@ import java.util.UUID
 interface PostingsDataRepository :
   JpaRepository<PostingEntity, UUID>,
   JpaSpecificationExecutor<PostingEntity> {
-  fun getPostingsBySubAccounts(
+
+  fun getPostingsBySubAccountsPrisoner(
     accountId: UUID,
     page: Pageable,
     subAccounts: List<UUID>,
@@ -36,17 +39,111 @@ interface PostingsDataRepository :
       PostingsSpecification.byPostingType(credit, debit),
       PostingsSpecification.byDescription(description),
     )
+    @EntityGraph(
+      attributePaths = [
+        "postingBalanceEntity",
+        "transactionEntity",
+        "subAccountEntity.parentAccountEntity",
+      ],
+    )
     return findAll(spec, page)
   }
-
-  @EntityGraph(
-    attributePaths = [
-      "postingBalanceEntity",
-      "transactionEntity",
-      "subAccountEntity.parentAccountEntity",
-    ],
-  )
   override fun findAll(spec: Specification<PostingEntity>, pageable: Pageable): Page<PostingEntity>
+
+  @Query(
+    """
+  SELECT CASE WHEN COUNT(a.id) > 0 THEN true ELSE false END
+  FROM AccountEntity a
+  WHERE a.id = :accountId AND a.type = :accountType
+  """,
+  )
+  fun existsAccountByIdAndType(
+    @Param("accountId") accountId: UUID,
+    @Param("accountType") accountType: AccountType = AccountType.PRISON,
+  ): Boolean
+
+  fun getPostingsBySubAccounts(
+    accountId: UUID,
+    page: Pageable,
+    subAccounts: List<UUID>,
+    startDate: Instant? = null,
+    endDate: Instant? = null,
+    credit: Boolean = false,
+    debit: Boolean = false,
+    description: String? = null,
+  ): Page<PostingEntity> = if (existsAccountByIdAndType(accountId, AccountType.PRISON)) {
+    getPostingsBySubAccountsForPrison(
+      accountId = accountId,
+      page = page,
+      subAccounts = subAccounts,
+      startDate = startDate,
+      endDate = endDate,
+      credit = credit,
+      debit = debit,
+      description = description,
+    )
+  } else {
+    getPostingsBySubAccountsPrisoner(
+      accountId = accountId,
+      page = page,
+      subAccounts = subAccounts,
+      startDate = startDate,
+      endDate = endDate,
+      credit = credit,
+      debit = debit,
+      description = description,
+    )
+  }
+
+  // TODO we probably want another repo function here which parameters exactly like the getPostingsBySubAccounts
+  // that function will then get the account from the repo and if its a prison account call getPostingsBySubAccountsForPrison other wise call getPostingsBySubAccounts
+  // the tests then should only test this top level function.
+  //
+  // Add another test to make sure the the correct repo function is being called prison or prisoner.
+  //
+  // Also make sure the return data is the same, make the same transactions and then mock existsAccountByIdAndType() to return either prison or prisoner, transactions should mostly be the same.
+  //
+  // getPostingsBySubAccountsForPrison will be more optimized as we dont care about posting balances
+
+
+
+  fun getPostingsBySubAccountsForPrison(
+    accountId: UUID,
+    page: Pageable,
+    subAccounts: List<UUID>,
+    startDate: Instant? = null,
+    endDate: Instant? = null,
+    credit: Boolean = false,
+    debit: Boolean = false,
+    description: String? = null,
+  ): Page<PostingEntity> {
+    val spec = Specification.allOf(
+      PostingsSpecification.bySubAccountIds(subAccounts),
+      PostingsSpecification.createdBetween(startDate, endDate),
+      PostingsSpecification.byPostingType(credit, debit),
+      PostingsSpecification.byDescription(description),
+    )
+    // We query for the slice and count separately to reduce query time by making the count a much simpler query.
+    val slice = findBy<PostingEntity, MutableList<PostingEntity>>(spec) { query ->
+      query
+        .sortBy(page.sort)
+        .limit(page.pageSize)
+        .scroll(page.toScrollPosition())
+        .toList()
+    }
+
+    var count: Int
+    if (subAccounts.size == 1) {
+      count = countAllBySubAccountEntityId(subAccounts.first())
+    } else {
+      count = countAllBySubAccountEntityParentAccountEntityId(accountId)
+    }
+
+    return PageImpl(slice, page, count.toLong())
+  }
+  fun countAllBySubAccountEntityId(subAccountId: UUID): Int
+
+  fun countAllBySubAccountEntityParentAccountEntityId(parentAccountId: UUID): Int
 
   @EntityGraph(attributePaths = [])
   @Query(
